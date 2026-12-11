@@ -1,0 +1,18 @@
+[project]
+name = "sweeps-little-case"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "build123d>=0.14.0",
+    "cairosvg>=2.9.1",
+    "matplotlib>=3.11.2",
+    "numpy>=2.5.5",
+    "rasterio>=1.5.2",
+    "scipy>=1.18.1",
+    "shapely>=2.2.0",
+]
+
+[dependency-groups]
+dev = [
+    "ocp-vscode>=4.4.0",
+]
