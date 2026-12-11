@@ -1,9 +1,12 @@
 """Find a rigid motion that takes the board out of the case while sweeping
 the least area. The case's pocket is the area swept.
 
-The board starts at rest and must end entirely past its own leading edge
-(the open end), measured along the exit direction. Only the part of the
-sweep before the open end counts: that is what the pocket must contain.
+The board starts at rest and the path ends once the board is entirely
+past its own leading edge (the open end), measured along the exit
+direction (plus end_margin, 0 by default). Only the motion up to there
+shapes the pocket, so every waypoint but the last must stop short of that,
+and only the part of the sweep before the open end counts. The end pose,
+angle included, is free.
 
 A path is a list of waypoints (x, y, angle): the pivot's offset from where
 it starts and the board's rotation about the pivot. The board moves
@@ -103,6 +106,20 @@ def swept_area(board: Polygon, pivot, poses: np.ndarray, direction, open_end: fl
     return as_area(union.intersection(case_side))
 
 
+def trailing_edges(waypoints: np.ndarray, hull: np.ndarray, pivot, direction) -> np.ndarray:
+    """How far along direction the back of the board is at each waypoint.
+
+    hull is the board's convex hull relative to the pivot; each waypoint's
+    own angle turns it.
+    """
+    angles = waypoints[:, 2]
+    c, s = np.cos(angles), np.sin(angles)
+    d = np.asarray(direction)
+    # (R p) . d == p . (R^T d)
+    turned = np.stack([c * d[0] + s * d[1], -s * d[0] + c * d[1]], axis=1)   # (n, 2)
+    return (hull @ turned.T).min(axis=0) + (np.asarray(pivot) + waypoints[:, :2]) @ d
+
+
 def projected_bounds(geom, direction) -> tuple[float, float]:
     coords = np.asarray(geom.convex_hull.exterior.coords)
     projections = coords @ direction
@@ -149,17 +166,20 @@ def optimize(board: Polygon, params: Sweep, log=print) -> SweepResult:
                 f"best objective {best['value']:.1f} (swept area {best['area']:.1f} mm²)")
         return value
 
-    def end_clearance(x: np.ndarray) -> float:
-        """How far past end_margin the board ends beyond the open end."""
+    def clearances(x: np.ndarray) -> np.ndarray:
+        """How far past end_margin the board is beyond the open end, at each
+        waypoint after the start."""
         # Called far more often than the objective, so kept cheap
-        x_end, y_end, angle = waypoints_from(x)[-1]
-        c, s = np.cos(angle), np.sin(angle)
-        # (R p) . d == p . (R^T d)
-        turned = np.array([c * direction[0] + s * direction[1], -s * direction[0] + c * direction[1]])
-        end_trailing = (hull @ turned).min() + (pivot + (x_end, y_end)) @ direction
-        return float(end_trailing - leading - params.end_margin)
+        return trailing_edges(waypoints_from(x)[1:], hull, pivot, direction) - leading - params.end_margin
 
-    constraints: list[NonlinearConstraint | LinearConstraint] = [NonlinearConstraint(end_clearance, 0, np.inf)]
+    # The last waypoint is clear and the others are not: a path that cleared
+    # earlier would spend its remaining waypoints where they shape nothing
+    clear_lower = np.full(n, -np.inf)
+    clear_lower[-1] = 0
+    clear_upper = np.zeros(n)
+    clear_upper[-1] = np.inf
+    constraints: list[NonlinearConstraint | LinearConstraint] = [
+        NonlinearConstraint(clearances, clear_lower, clear_upper)]
     if params.monotonic:
         # Each waypoint is no further back along direction than the one
         # before (to within 0.01 mm). This is linear in the variables, so
@@ -185,6 +205,7 @@ def optimize(board: Polygon, params: Sweep, log=print) -> SweepResult:
         options={
             "maxiter": params.max_iterations,
             "initial_tr_radius": params.initial_trust_radius,
+            "final_tr_radius": params.final_trust_radius,
             "feasibility_tol": 1e-4,
         },
     )

@@ -63,7 +63,10 @@ class Sweep:
 
     direction: tuple[float, float] = (-1.0, 0.0)   # the board leaves along this
     start_angle: float = 0.0                       # radians
-    end_margin: float = 21.4         # how far the board must end past the opening
+    # The path ends when the board's trailing edge is this far past the
+    # opening. 0 ends it the moment the board is clear: past that, the
+    # motion no longer changes the pocket.
+    end_margin: float = 0.0
     target_offset: tuple[float, float] = (0.0, -14.2)  # sideways shift of the first guess
     waypoints: int = 20
 
@@ -78,6 +81,9 @@ class Sweep:
 
     max_iterations: int = 20000
     initial_trust_radius: float = 7.0
+    # COBYQA stops once its steps are this small: mm for positions, and the
+    # same scale for angles (a radian counts as a tenth of the board's perimeter)
+    final_trust_radius: float = 0.01
 
 
 @dataclass(frozen=True)

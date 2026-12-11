@@ -11,7 +11,7 @@ from shapely.geometry import Polygon
 from sweeps_case.outline import Outline
 from sweeps_case.params import Sweep
 from sweeps_case.sweep import cache as sweep_cache
-from sweeps_case.sweep.optimizer import optimize, place_board, sample_poses, swept_area
+from sweeps_case.sweep.optimizer import optimize, place_board, sample_poses, swept_area, trailing_edges
 
 BOARD = Polygon([(0, 0), (40, 0), (40, 25), (25, 25), (25, 15), (0, 15)])
 PARAMS = Sweep(waypoints=4, max_iterations=40, end_margin=5, target_offset=(0, 0),
@@ -28,6 +28,24 @@ def test_board_ends_past_the_open_end_by_the_margin():
     end = r.board_at(-1)
     trailing = (np.asarray(end.exterior.coords) @ r.direction).min()
     assert trailing - r.open_end >= PARAMS.end_margin - 1e-3
+
+
+def test_the_path_ends_when_the_board_first_clears():
+    # Waypoints past the opening shape nothing, so only the last one may be there
+    r = result()
+    backs = np.array([(np.asarray(r.board_at(i).exterior.coords) @ r.direction).min()
+                      for i in range(len(r.waypoints))])
+    assert (backs[:-1] - r.open_end <= PARAMS.end_margin + 1e-3).all()
+
+
+def test_trailing_edges_follow_each_waypoints_angle():
+    pivot = np.asarray(BOARD.centroid.coords[0])
+    hull = np.asarray(BOARD.exterior.coords) - pivot   # the full outline has the same back as its hull
+    direction = np.array([-0.6, 0.8])
+    waypoints = np.array([[0, 0, 0], [-10, 3, 0.8], [-30, 5, -2.4], [-31, 5, np.pi]])
+    expected = [(np.asarray(place_board(BOARD, pivot, w).exterior.coords) @ direction).min()
+                for w in waypoints]
+    np.testing.assert_allclose(trailing_edges(waypoints, hull, pivot, direction), expected, atol=1e-9)
 
 
 def test_waypoints_never_move_back():

@@ -13,7 +13,7 @@ from ..params import Sweep
 from .optimizer import SweepResult, optimize
 
 # Bump when a change to the optimizer gives different results for the same inputs
-VERSION = 1
+VERSION = 2
 
 # Settings that only say where the board comes from: the board itself is hashed instead
 _SOURCE_SETTINGS = ("object_svg", "object_layer", "flatten_tolerance")
