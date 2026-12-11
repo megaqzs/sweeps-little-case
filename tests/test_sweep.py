@@ -1,13 +1,16 @@
 """The path optimizer, on a small L-shaped board so it runs quickly."""
 
+from dataclasses import replace
 from functools import cache
 
 import numpy as np
 import pytest
+from shapely.affinity import translate
 from shapely.geometry import Polygon
 
 from sweeps_case.outline import Outline
 from sweeps_case.params import Sweep
+from sweeps_case.sweep import cache as sweep_cache
 from sweeps_case.sweep.optimizer import optimize, place_board, sample_poses, swept_area
 
 BOARD = Polygon([(0, 0), (40, 0), (40, 25), (25, 25), (25, 15), (0, 15)])
@@ -65,3 +68,23 @@ def test_poses_past_the_open_end_add_nothing():
     area = swept_area(BOARD, pivot, poses, (-1, 0), open_end=0)
     assert area.symmetric_difference(BOARD).area < 1e-9
 
+
+def test_results_are_cached_and_reloaded(tmp_path, monkeypatch):
+    first = sweep_cache.cached_optimize(BOARD, PARAMS, tmp_path, log=lambda *_: None)
+    assert len(list(tmp_path.glob("sweep-*.json"))) == 1
+
+    def fail(*_, **__):
+        raise AssertionError("optimized again instead of using the cache")
+
+    monkeypatch.setattr(sweep_cache, "optimize", fail)
+    again = sweep_cache.cached_optimize(BOARD, PARAMS, tmp_path, log=lambda *_: None)
+    np.testing.assert_array_equal(again.waypoints, first.waypoints)
+    assert again.swept.symmetric_difference(first.swept).area < 1e-9
+
+
+def test_cache_key_follows_what_changes_the_result():
+    key = sweep_cache.cache_key(BOARD, PARAMS)
+    assert sweep_cache.cache_key(BOARD, replace(PARAMS, object_svg="elsewhere.svg")) == key
+    assert sweep_cache.cache_key(BOARD, replace(PARAMS, end_margin=6)) != key
+    moved = translate(BOARD, 0.001)
+    assert sweep_cache.cache_key(moved, PARAMS) != key
