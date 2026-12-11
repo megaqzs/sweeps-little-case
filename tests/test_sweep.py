@@ -1,0 +1,67 @@
+"""The path optimizer, on a small L-shaped board so it runs quickly."""
+
+from functools import cache
+
+import numpy as np
+import pytest
+from shapely.geometry import Polygon
+
+from sweeps_case.outline import Outline
+from sweeps_case.params import Sweep
+from sweeps_case.sweep.optimizer import optimize, place_board, sample_poses, swept_area
+
+BOARD = Polygon([(0, 0), (40, 0), (40, 25), (25, 25), (25, 15), (0, 15)])
+PARAMS = Sweep(waypoints=4, max_iterations=40, end_margin=5, target_offset=(0, 0),
+               max_step=1.0, initial_trust_radius=3)
+
+
+@cache
+def result():
+    return optimize(BOARD, PARAMS, log=lambda *_: None)
+
+
+def test_board_ends_past_the_open_end_by_the_margin():
+    r = result()
+    end = r.board_at(-1)
+    trailing = (np.asarray(end.exterior.coords) @ r.direction).min()
+    assert trailing - r.open_end >= PARAMS.end_margin - 1e-3
+
+
+def test_waypoints_never_move_back():
+    # path_optimize.py passed the end constraint twice and never used this one
+    r = result()
+    steps = np.diff(r.waypoints[:, :2], axis=0) @ r.direction
+    assert steps.min() >= -1e-2 - 1e-6
+
+
+def test_swept_area_holds_the_board_and_stays_in_the_case():
+    r = result()
+    assert BOARD.difference(r.swept).area < 1e-6
+    # Nothing past the open end (direction is -X, open end at X = 0)
+    assert r.swept.bounds[0] >= -1e-9
+
+
+def test_outline_in_the_case_frame():
+    outline = Outline.from_sweep(result(), simplify_tolerance=0.05)
+    assert outline.board is not None
+    assert outline.swept.bounds[0] == pytest.approx(0, abs=1e-6)
+    assert outline.board.difference(outline.swept).area < 1e-6
+
+
+def test_no_point_of_the_board_jumps_further_than_max_step():
+    # Sampling counted only the pivot's travel before, so a turn could leave
+    # gaps at the far end of the board
+    pivot = np.asarray(BOARD.centroid.coords[0])
+    waypoints = np.array([[0, 0, 0], [-10, 0, 0.8], [-30, 5, -0.4]])
+    poses = sample_poses(waypoints, BOARD, pivot, max_step=0.5, min_samples=2)
+    corners = np.array([place_board(BOARD, pivot, p).exterior.coords for p in poses])
+    jumps = np.linalg.norm(np.diff(corners, axis=0), axis=2).max(axis=1)
+    assert jumps.max() <= 0.5 + 1e-9
+
+
+def test_poses_past_the_open_end_add_nothing():
+    pivot = np.asarray(BOARD.centroid.coords[0])
+    poses = np.array([[0, 0, 0], [-100, 0, 0]])
+    area = swept_area(BOARD, pivot, poses, (-1, 0), open_end=0)
+    assert area.symmetric_difference(BOARD).area < 1e-9
+
