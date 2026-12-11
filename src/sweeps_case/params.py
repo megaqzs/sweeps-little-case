@@ -31,8 +31,10 @@ class Lid:
     # in a groove in the top and bottom plates (the lid moves along Y only)
     rail_width: float = 1.25         # tongue thickness in X
     rail_depth: float = 1.5          # how far the tongue reaches into each plate
-    # Y range of the opening the lid covers, as (start, width). None
-    # measures it from the outline at the open end (X = 0).
+    # None sizes the lid to the case: its ends are flush with the outside
+    # of the walls at its outer face. Or the opening at X = 0 as (start,
+    # width), as kb-container.scad had it typed in: the lid then ends a
+    # wall's thickness (plus pocket_outset) past it on each side.
     span: tuple[float, float] | None = None
 
 

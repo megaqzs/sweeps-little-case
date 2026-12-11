@@ -4,7 +4,7 @@ rules they must satisfy."""
 import math
 from dataclasses import dataclass
 
-from .outline import Outline
+from .outline import Outline, Profiles
 from .params import Params
 
 
@@ -19,11 +19,27 @@ class Layout:
     p: Params
     lid_offset: float     # Y where the opening starts at the open end
     lid_width: float      # Y width of the opening
+    lid_y0: float         # Y range of the lid
+    lid_y1: float
 
     @classmethod
     def build(cls, params: Params, outline: Outline, check: bool = True) -> "Layout":
-        offset, width = params.lid.span or outline.open_end_span()
-        layout = cls(params, offset, width)
+        if params.lid.span:
+            # As kb-container.scad had it: the lid ends flush with side
+            # walls that meet the open end square
+            offset, width = params.lid.span
+            end_wall = params.case.pocket_outset + params.case.wall_thickness
+            y0, y1 = offset - end_wall, offset + width + end_wall
+        else:
+            # The lid's ends are flush with the outside of the walls where
+            # its outer face is, whatever angle the walls meet the open end
+            # at. A lid that stands proud of the end of the case (a rule
+            # reports that) is measured just inside the end instead.
+            offset, width = outline.open_end_span()
+            profiles = Profiles.build(outline, params.case)
+            face = max(-params.lid.thickness, profiles.outer.bounds[0] + 0.01)
+            y0, y1 = profiles.width_at(face)
+        layout = cls(params, offset, width, y0, y1)
         if check and (problems := layout.problems()):
             raise DesignError(problems)
         return layout
@@ -60,15 +76,6 @@ class Layout:
         return self.p.case.bottom_thickness + self.p.case.pocket_depth
 
     # --- Lid --------------------------------------------------------------
-    # The lid's ends are flush with the outside of the side walls
-
-    @property
-    def lid_y0(self) -> float:
-        return self.lid_offset - self.end_wall
-
-    @property
-    def lid_y1(self) -> float:
-        return self.lid_offset + self.lid_width + self.end_wall
 
     @property
     def lid_x0(self) -> float:

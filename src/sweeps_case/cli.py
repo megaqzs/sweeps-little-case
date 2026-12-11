@@ -55,6 +55,7 @@ def cmd_check(args, params: Params) -> int:
         lay = model.layout
         bb = model.body.bounding_box()
         print(f"Opening: Y {lay.lid_offset:.3f} to {lay.lid_offset + lay.lid_width:.3f} ({lay.lid_width:.3f} mm wide)")
+        print(f"Lid: Y {lay.lid_y0:.3f} to {lay.lid_y1:.3f} ({lay.lid_y1 - lay.lid_y0:.3f} mm long)")
         print(f"Body: {bb.size.X:.1f} x {bb.size.Y:.1f} x {bb.size.Z:.1f} mm")
         print("All checks pass")
         return 0

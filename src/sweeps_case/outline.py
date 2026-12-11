@@ -97,6 +97,15 @@ class Profiles:
         pocket = offset(outline.swept, case.pocket_outset, case.mitre_limit)
         return cls(pocket=pocket, outer=offset(pocket, case.wall_thickness, case.mitre_limit))
 
+    def width_at(self, x: float) -> tuple[float, float]:
+        """(start, end) in Y of the outside of the walls at X = x."""
+        _, y0, _, y1 = self.outer.bounds
+        cut = self.outer.intersection(shapely.LineString([(x, y0 - 1), (x, y1 + 1)]))
+        if cut.is_empty:
+            raise ValueError(f"the case has no wall at X = {x:g}")
+        _, start, _, end = cut.bounds
+        return start, end
+
 
 def fit_problems(outline: Outline, profiles: Profiles, tolerance: float = 1e-3) -> list[str]:
     """Ways the pocket fails to hold the board, as readable messages."""

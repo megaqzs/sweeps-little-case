@@ -6,6 +6,7 @@ from functools import cache
 
 import pytest
 from build123d import Location
+from shapely.geometry import LineString, Polygon
 
 from sweeps_case.model import Model
 from sweeps_case.outline import Outline
@@ -71,3 +72,19 @@ def test_section_is_cut_through_the_first_detent():
     y = model().layout.detent_ys[0]
     for part in section.children:
         assert part.bounding_box().min.Y == pytest.approx(y, abs=1e-6)
+
+
+# The side walls meet the open end at 45°, so the outside of the walls
+# flares out past the opening there, as with an optimized outline
+FLARED = Outline(Polygon([(0, 10), (0, 80), (20, 60), (70, 60), (70, 30), (20, 30)]), source="flared")
+
+
+@pytest.mark.parametrize("outline", [FLARED, Outline.from_svg("swept.svg")], ids=["flared", "swept.svg"])
+def test_lid_ends_flush_with_the_walls_at_its_outer_face(outline):
+    m = Model(Params(), outline)
+    lay = m.layout
+    walls = m.profiles.outer.intersection(LineString([(lay.lid_x0, -1e3), (lay.lid_x0, 1e3)]))
+    assert (lay.lid_y0, lay.lid_y1) == pytest.approx((walls.bounds[1], walls.bounds[3]), abs=1e-9)
+    bb = m.lid.bounding_box()
+    assert (bb.min.Y, bb.max.Y) == pytest.approx((lay.lid_y0, lay.lid_y1), abs=1e-6)
+    assert m.problems() == []
