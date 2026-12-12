@@ -106,3 +106,39 @@ def test_cache_key_follows_what_changes_the_result():
     assert sweep_cache.cache_key(BOARD, replace(PARAMS, end_margin=6)) != key
     moved = translate(BOARD, 0.001)
     assert sweep_cache.cache_key(moved, PARAMS) != key
+
+
+def test_gradient_matches_finite_differences():
+    from sweeps_case.sweep.gradient import sample_poses_with_weights, swept_area_and_gradient, waypoint_gradient
+
+    pivot = np.asarray(BOARD.centroid.coords[0])
+    waypoints = np.array([[0, 0, 0], [-12, 4, 0.3], [-30, -6, -0.2], [-60, 2, 0.5]])
+    poses, segment, fraction = sample_poses_with_weights(waypoints, BOARD, pivot, 1.0, 4)
+    np.testing.assert_allclose(poses, sample_poses(waypoints, BOARD, pivot, 1.0, 4))
+
+    area, pose_gradient = swept_area_and_gradient(BOARD, pivot, poses, (-1, 0), 0.0)
+    assert area == pytest.approx(swept_area(BOARD, pivot, poses, (-1, 0), 0.0).area)
+    analytic = waypoint_gradient(pose_gradient, segment, fraction, len(waypoints))
+
+    def area_at(w):   # same samples, moved with the waypoints
+        p = (1 - fraction)[:, None] * w[segment] + fraction[:, None] * w[segment + 1]
+        return swept_area(BOARD, pivot, p, (-1, 0), 0.0).area
+
+    h = 1e-4
+    for k in range(1, len(waypoints)):
+        for j in range(3):
+            up, down = waypoints.copy(), waypoints.copy()
+            up[k, j] += h
+            down[k, j] -= h
+            assert analytic[k, j] == pytest.approx((area_at(up) - area_at(down)) / (2 * h), rel=1e-3, abs=1e-3)
+
+
+def test_gradient_optimizer_clears_the_opening_and_beats_the_first_guess():
+    from sweeps_case.sweep.gradient import optimize_gradient
+
+    r = optimize_gradient(BOARD, replace(PARAMS, max_iterations=100), log=lambda *_: None)
+    trailing = (np.asarray(r.board_at(-1).exterior.coords) @ r.direction).min()
+    assert trailing - r.open_end >= PARAMS.end_margin - 1e-3
+    assert BOARD.difference(r.swept).area < 1e-6
+    straight = BOARD.length / 2 * 40   # loose bound: well under a sweep that slides the bounding box
+    assert r.swept.area < straight

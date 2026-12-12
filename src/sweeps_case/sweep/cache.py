@@ -10,6 +10,7 @@ import shapely
 from shapely.geometry import Polygon
 
 from ..params import Sweep
+from .gradient import optimize_gradient
 from .optimizer import SweepResult, optimize
 
 # Bump when a change to the optimizer gives different results for the same inputs
@@ -21,6 +22,8 @@ _SOURCE_SETTINGS = ("object_svg", "object_layer", "flatten_tolerance")
 
 def cache_key(board: Polygon, params: Sweep) -> str:
     settings = {k: v for k, v in asdict(params).items() if k not in _SOURCE_SETTINGS}
+    if settings["method"] == "cobyqa":
+        del settings["method"]      # keeps keys from before there was a choice
     digest = hashlib.sha256()
     digest.update(json.dumps({"version": VERSION, "settings": settings}, sort_keys=True).encode())
     digest.update(shapely.to_wkb(board))
@@ -75,7 +78,8 @@ def cached_optimize(board: Polygon, params: Sweep, cache_dir: Path, force: bool 
     if path.exists() and not force:
         log(f"Using cached sweep {path}")
         return load(path)
-    result = optimize(board, params, log=log)
+    run = {"cobyqa": optimize, "gradient": optimize_gradient}[params.method]
+    result = run(board, params, log=log)
     save(result, path, key, params)
     log(f"Saved sweep to {path}")
     return result

@@ -81,6 +81,9 @@ class Sweep:
     max_step: float = 0.43
     min_samples_per_segment: int = 6
 
+    # "cobyqa" (derivative-free) or "gradient" (SLSQP with the analytic
+    # gradient of the swept area, see sweep/gradient.py: far fewer evaluations)
+    method: str = "cobyqa"
     max_iterations: int = 20000
     initial_trust_radius: float = 7.0
     # COBYQA stops once its steps are this small: mm for positions, and the
