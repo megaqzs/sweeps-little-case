@@ -83,8 +83,8 @@ class Sweep:
 
     # "cobyqa" (derivative-free) or "gradient" (SLSQP with the analytic
     # gradient of the swept area, see sweep/gradient.py: far fewer evaluations)
-    method: str = "cobyqa"
-    max_iterations: int = 20000
+    method: str = "gradient"
+    max_iterations: int = 200
     initial_trust_radius: float = 7.0
     # COBYQA stops once its steps are this small: mm for positions, and the
     # same scale for angles (a radian counts as a tenth of the board's perimeter)
