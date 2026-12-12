@@ -63,7 +63,7 @@ class Layout:
     @property
     def total_height(self) -> float:
         case = self.p.case
-        return case.bottom_thickness + case.pocket_depth + case.top_thickness
+        return case.bottom_thickness + case.pocket_height + case.top_thickness
 
     @property
     def slot_z0(self) -> float:
@@ -73,7 +73,7 @@ class Layout:
     @property
     def slot_z1(self) -> float:
         """Ceiling of the lid slot."""
-        return self.p.case.bottom_thickness + self.p.case.pocket_depth
+        return self.p.case.bottom_thickness + self.p.case.pocket_height
 
     # --- Lid --------------------------------------------------------------
 

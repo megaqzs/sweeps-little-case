@@ -56,14 +56,14 @@ def detent_bumps(layout: Layout) -> list[Sketch]:
 def lid_outer(layout: Layout) -> Sketch:
     """Full width; clears the slot floor and ceiling by the clearance."""
     c, width = layout.c, layout.lid_y1 - layout.lid_y0
-    plate = Pos(layout.lid_y0, layout.slot_z0 + c) * Rectangle(width, layout.p.case.pocket_depth - 2 * c, align=MIN)
+    plate = Pos(layout.lid_y0, layout.slot_z0 + c) * Rectangle(width, layout.p.case.pocket_height - 2 * c, align=MIN)
     return as_sketch(as_sketch(plate + detent_bumps(layout)) - flex_slots(layout))
 
 
 def lid_inner(layout: Layout) -> Sketch:
     """Reaches into the grooves top and bottom (the tongues)."""
     c, lid, width = layout.c, layout.p.lid, layout.lid_y1 - layout.lid_y0
-    height = layout.p.case.pocket_depth + 2 * lid.rail_depth - 2 * c
+    height = layout.p.case.pocket_height + 2 * lid.rail_depth - 2 * c
     plate = Pos(layout.lid_y0, layout.slot_z0 - lid.rail_depth + c) * Rectangle(width, height, align=MIN)
     return as_sketch(plate - flex_slots(layout))
 

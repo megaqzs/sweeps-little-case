@@ -54,8 +54,7 @@ class Model:
         y = self.layout.detent_ys[0]
         bb = self.body.bounding_box()
         keep = Pos(bb.min.X - 10, y, bb.min.Z - 10) * Box(
-            bb.size.X + 20, bb.max.Y - y + 10, bb.size.Z + 20, align=(Align.MIN, Align.MIN, Align.MIN)
-        )
+            bb.size.X + 20, bb.max.Y - y + 10, bb.size.Z + 20, align=Align.MIN)
         body, lid = self.body & keep, self.lid & keep
         body.label, body.color = "body", Color("gainsboro")
         lid.label, lid.color = "lid", Color("darkorange")

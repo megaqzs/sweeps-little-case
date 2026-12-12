@@ -52,5 +52,5 @@ def detent_notches(layout: Layout) -> list[Part]:
 def build_body(profiles: Profiles, layout: Layout) -> Part:
     case = layout.p.case
     body = extrude_area(profiles.outer, layout.total_height)
-    body = as_part(body - Pos(0, 0, case.bottom_thickness) * extrude_area(pocket_cutout(profiles, layout), case.pocket_depth))
+    body = as_part(body - Pos(0, 0, case.bottom_thickness) * extrude_area(pocket_cutout(profiles, layout), case.pocket_height))
     return as_part(body - [*rail_grooves(profiles, layout), *detent_notches(layout)])

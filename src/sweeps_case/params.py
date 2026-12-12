@@ -11,7 +11,7 @@ from pathlib import Path
 @dataclass(frozen=True)
 class Case:
     pocket_outset: float = 0.6       # clearance added around the swept outline
-    pocket_depth: float = 40.5       # inside height of the pocket (Z)
+    pocket_height: float = 40.5       # inside height of the pocket (Z)
     wall_thickness: float = 2.5
     bottom_thickness: float = 2.5
     top_thickness: float = 2.5
