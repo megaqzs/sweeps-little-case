@@ -97,11 +97,12 @@ def swept_area(board: Polygon, pivot, poses: np.ndarray, direction, open_end: fl
 
     # A large box on the case side of the line through open_end
     normal = np.array([-d[1], d[0]])
-    size = 10 * (max(np.ptp(placed[..., 0]), np.ptp(placed[..., 1])) + 1)
+    y0, y1 = projected_bounds(union, direction)
+    x0, x1 = projected_bounds(union, normal)
     origin = d * open_end
     case_side = Polygon([
-        origin + normal * size, origin - normal * size,
-        origin - normal * size - d * size, origin + normal * size - d * size,
+        origin + normal * x0, origin + normal * x1,
+        d*y0 + normal*x1, d*y0 + normal*x0,
     ])
     return as_area(union.intersection(case_side))
 

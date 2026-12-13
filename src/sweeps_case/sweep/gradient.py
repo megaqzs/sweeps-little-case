@@ -66,16 +66,17 @@ def sample_poses_with_weights(waypoints: np.ndarray, board: Polygon, pivot, max_
     return np.concatenate(poses), np.concatenate(segment), np.concatenate(fraction)
 
 
-def _case_sides(direction, open_end: float, size: float) -> tuple[Polygon, Polygon]:
+def _case_side(direction, open_end: float, placed: np.ndarray) -> Polygon:
     """Large boxes on each side of the line through the open end."""
-    d = np.asarray(direction)
-    normal = np.array([-d[1], d[0]])
-    origin = d * open_end
-
-    def box(sign):
-        return Polygon([origin + normal * size, origin - normal * size,
-                        origin - normal * size + sign * d * size, origin + normal * size + sign * d * size])
-    return box(-1), box(+1)
+    placed_poly = Polygon(placed)
+    normal = np.array([-direction[1], direction[0]])
+    y0, y1 = projected_bounds(placed_poly, direction)
+    x0, x1 = projected_bounds(placed_poly, normal)
+    origin = direction * open_end
+    return Polygon([
+        origin + normal * x0, origin + normal * x1,
+        direction*y0 + normal*x1, direction*y0 + normal*x0,
+    ])
 
 
 def _passes(polygons: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -107,23 +108,22 @@ def swept_area_and_gradient(board: Polygon, pivot, poses: np.ndarray, direction,
     placed = placed[inside]
     polygons = shapely.polygons(placed)
     rings = shapely.linearrings(placed)
-    size = 10 * (max(np.ptp(placed[..., 0]), np.ptp(placed[..., 1])) + 1)
-    case_side, past_end = _case_sides(d, open_end, size)
 
     prefix, suffix = _passes(polygons)
+    case_side = _case_side(d, open_end, prefix[-1])
     area = shapely.intersection(prefix[-1], case_side).area
 
     # Everything but pose i, only where pose i is
     before = np.concatenate([[_EMPTY], prefix[:-1]])
     after = np.concatenate([suffix[1:], [_EMPTY]])
-    lo = placed.min(axis=1) - 1e-6 * size
-    hi = placed.max(axis=1) + 1e-6 * size
+    lo = placed.min(axis=1) - 1e-6*open_end
+    hi = placed.max(axis=1) + 1e-6*open_end
     boxes = shapely.box(lo[:, 0], lo[:, 1], hi[:, 0], hi[:, 1])
     others = shapely.union(shapely.intersection(before, boxes), shapely.intersection(after, boxes))
 
     # The arcs of each outline on the swept area's boundary. Line
     # differences keep the ring's direction, so they still run CCW.
-    exposed = shapely.difference(shapely.difference(rings, others), past_end)
+    exposed = shapely.intersection(shapely.difference(rings, others), case_side)
     arcs, owner = shapely.get_parts(exposed, return_index=True)
     # A whole ring left exposed (a LinearRing) has no ends and adds nothing
     lines = (shapely.get_type_id(arcs) == 1) & ~shapely.is_empty(arcs)
@@ -133,18 +133,27 @@ def swept_area_and_gradient(board: Polygon, pivot, poses: np.ndarray, direction,
     a = shapely.get_coordinates(shapely.get_point(arcs, 0))
     b = shapely.get_coordinates(shapely.get_point(arcs, -1))
 
-    # Translation: the chord turned onto its normal
+    # the chord vectors, used to calculate the rotation and translation gradients
     chord = b - a
+
+    # Translation: the chord turned onto its normal
     d_xy = np.stack([chord[:, 1], -chord[:, 0]], axis=1)
 
     # Rotation about the pivot, which travels with the pose
     centre = pivot + poses[inside[owner], :2]
     length = np.linalg.norm(chord, axis=1)
     u = np.divide(chord, length[:, None], out=np.zeros_like(chord), where=length[:, None] > 0)
+    # calculate the tangent point by projecting the centre of the rotation onto the ray
+    # and adding it to an origin on the ray
+    # uses the small angle identity of sin(x)=x,
+    # and the triangle area identity l1*l2*sin(alpha)/2
+    # to compute the gradient of the area change by
+    # representing rotation with triangles from the
+    # tangent point which remains on the line for small angles
     tangent = a + ((centre - a) * u).sum(axis=1)[:, None] * u
-    la = ((a - tangent) * u).sum(axis=1)
-    lb = ((b - tangent) * u).sum(axis=1)
-    d_angle = (la * la - lb * lb) / 2
+    la = np.linalg.norm(a - tangent, axis=1)
+    lb = np.linalg.norm(b - tangent, axis=1)
+    d_angle = la * la / 2 - lb * lb / 2
 
     np.add.at(gradient, (inside[owner], slice(0, 2)), d_xy)
     np.add.at(gradient[:, 2], inside[owner], d_angle)
