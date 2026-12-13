@@ -39,7 +39,8 @@ class Layout:
             profiles = Profiles.build(outline, params.case)
             face = max(-params.lid.thickness, profiles.outer.bounds[0] + 0.01)
             y0, y1 = profiles.width_at(face)
-        layout = cls(params, offset, width, y0, y1)
+            y0_0, y1_0 = profiles.width_at(0)
+        layout = cls(params, offset, width, max(y0, y0_0), min(y1, y1_0))
         if check and (problems := layout.problems()):
             raise DesignError(problems)
         return layout
@@ -53,7 +54,7 @@ class Layout:
     @property
     def end_wall(self) -> float:
         """Material outside the outline at the open end."""
-        return self.p.case.pocket_outset + self.p.case.wall_thickness
+        return self.p.case.wall_thickness
 
     @property
     def end_x(self) -> float:

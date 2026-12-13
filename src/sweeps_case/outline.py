@@ -95,7 +95,7 @@ class Profiles:
 
     @classmethod
     def build(cls, outline: Outline, case: Case) -> "Profiles":
-        pocket = translate(offset(outline.swept, case.pocket_outset, case.mitre_limit), -case.pocket_outset)
+        pocket = translate(offset(outline.swept, case.pocket_outset, case.mitre_limit), case.pocket_outset)
         return cls(pocket=pocket, outer=offset(pocket, case.wall_thickness, case.mitre_limit))
 
     def width_at(self, x: float) -> tuple[float, float]:
