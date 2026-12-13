@@ -12,15 +12,15 @@ from ..outline import Outline, case_frame
 from .optimizer import SweepResult, place_board
 
 
-def write_svg(result: SweepResult, outline: Outline, path: Path) -> Path:
+def write_svg(result: SweepResult, path: Path) -> Path:
     """An SVG with the layers Outline.from_svg() reads (swept_area and
     pcb_outline), so it can be edited in Inkscape and used as the outline,
     plus the board where it ends up and its path, for reference."""
     place = case_frame(result.direction, result.open_end)
     trajectory = LineString(result.poses()[:, :2] + result.pivot)
-    layers: dict[str, tuple[BaseGeometry, str]] = {"swept_area": (outline.swept, "#f97316")}
-    if outline.board is not None:
-        layers["pcb_outline"] = (outline.board, "#16a34a")
+    layers: dict[str, tuple[BaseGeometry, str]] = {"swept_area": (result.swept, "#f97316")}
+    if result.board is not None:
+        layers["pcb_outline"] = (result.board, "#16a34a")
     layers["board_end"] = (place(result.board_at(-1)), "#2563eb")
     layers["path"] = (place(trajectory), "#1d4ed8")
     return svg.write_layers(path, layers)

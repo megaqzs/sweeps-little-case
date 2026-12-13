@@ -41,7 +41,7 @@ def cmd_sweep(args, params: Params) -> int:
     print(f"Swept area {result.swept.area:.1f} mm², objective {result.objective:.1f}, "
           f"{result.evaluations} evaluations in {result.seconds:.0f} s")
     print(f"Outline: {shapely.get_num_coordinates(outline.swept)} points after simplifying")
-    print(f"Wrote {write_svg(result, outline, args.out / 'sweep.svg')}")
+    print(f"Wrote {write_svg(result, args.out / 'sweep.svg')}")
     if not args.no_gif:
         print(f"Wrote {write_gif(result, args.out / 'sweep.gif')}")
     return 0
