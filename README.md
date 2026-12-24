@@ -13,7 +13,7 @@ Although it is theoretically possible to use a top opening design
 to reduce the size to the size of the keyboard, in practice
 it would take a lot of space due to the need for a strong hinge / closing mechanism
 where in this design a small printed card is used to close the case which can be easily
-replaced and modified, and the rest body of the case is a single piece
+replaced and modified, and the rest of the case is a single piece
 which makes it stronger for the same size
 
 ## Usage
